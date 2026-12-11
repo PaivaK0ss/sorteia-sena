@@ -120,7 +120,7 @@ button.ghost{background:transparent;color:var(--muted);border:1px solid var(--li
 <script>
 (function(){
   var MAX_PESSOAS = 30, MAX_CARTOES = 5000;
-  var pessoas = [], ultimos = [], dl = null, editIdx = -1;           // {nome, dezenas:[a,b]}
+  var pessoas = [], ultimos = [], dl = { save: nativeSave }, editIdx = -1;           // {nome, dezenas:[a,b]}
   var $ = function(id){ return document.getElementById(id); };
   var pad = function(n){ return (n < 10 ? "0" : "") + n; };
 
@@ -287,6 +287,19 @@ button.ghost{background:transparent;color:var(--muted);border:1px solid var(--li
     msg(m, qtd + (qtd === 1 ? " cartão gerado" : " cartões gerados") + " com sucesso, todos diferentes entre si. Passe o mouse sobre uma dezena para ver quem a escolheu.", "ok");
   }
 
+  function nativeSave(o){
+    return new Promise(function(res, rej){
+      try {
+        var tipo = /\.pdf$/i.test(o.filename) ? "application/pdf" : "text/csv;charset=utf-8";
+        var url = URL.createObjectURL(new Blob([o.data], { type: tipo }));
+        var a = document.createElement("a");
+        a.href = url; a.download = o.filename; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+        res({ status: "saved" });
+      } catch (e) { rej(e); }
+    });
+  }
+
   function atualizarMax(){
     var d = pessoas.length * 2, t = combinacoes(d), el = $("maxinfo");
     if (!pessoas.length) el.textContent = "Cadastre participantes para ver o número máximo de cartões.";
@@ -443,7 +456,7 @@ button.ghost{background:transparent;color:var(--muted);border:1px solid var(--li
 
   $("exportar").hidden = false;
   if (window.claude && window.claude.use) {
-    window.claude.use("downloads").then(function(d){ dl = d; }).catch(function(){});
+    window.claude.use("downloads").then(function(d){ if (d) dl = d; }).catch(function(){});
   }
   $("exportar").onclick = exportar;
   $("cancel").onclick = cancelar;
